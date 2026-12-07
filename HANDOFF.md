@@ -66,11 +66,13 @@ Cloudflare Git integration (Workers Builds): every push to `main` deploys the Wo
 
 - 2026-11-18: Cloud session; can push to `claude/` branches and to `main`. Running third-party installers via npx was blocked by the session's safety check (npm install of the project's own dependencies works).
 - 2026-11-19: No Cloudflare account access from the session: deploys go through the Git integration. developers.cloudflare.com is blocked by the session network; Cloudflare docs were read from the cloudflare-docs GitHub repo instead.
+- 2026-12-07: Code scanning alerts cannot be read from the session (GitHub API 403 for code-scanning); assessment of B-001 is based on the code itself.
 - 2026-11-20: Sessions for this repo use the personal cloud environment "bloggy" (allows bloggy.l8p1.workers.dev and developers.cloudflare.com), so agents can check the live site.
 - 2026-11-19: Local testing works: `npx wrangler dev` (with `.dev.vars` `DEV_ADMIN_BYPASS=1`), Playwright/Chromium for browser checks.
 
 ## Latest
 
+- 2026-12-07: CodeQL findings recorded as B-001 (from trythis-infra), assessed and fix proposed; waiting for go-ahead.
 - 2026-11-20: Site live at https://bloggy.l8p1.workers.dev (D-001 done). Next: owner sets up Cloudflare Access (F-002), then the admin opens.
 - 2026-11-19: Run groups A–D built and tested locally (D-001 config, F-001–F-011, F-021–F-023). Waiting for the owner's one-time Cloudflare steps before publishing. Remaining: groups E (RSS, search, reading time, statistics) and F (images, waiting for Q10/Q11).
 - 2026-11-19: Design proposal D-002 approved by the owner ("Ser bra ut"). Next: run proposal, waiting for go-ahead.
