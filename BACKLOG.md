@@ -6,8 +6,9 @@ IDs: B- (bug), F- (feature), D- (planning/design). Priority: Hög, Medel, Låg.
 
 Prioriterat för: säkerhet och synliga fel först, sedan nya funktioner. Grupperna A–D från 2026-11-19 är byggda och publicerade; adminsidan öppnas när ägaren slagit på Cloudflare Access (F-002).
 
-- **A** – standard model, medium level – Kodgranskningsfynd
+- **A** – standard model, medium level – Säkerhetsfynd
   - B-001 – Rätta textavkodningen i ingresser och byt ut de långsamma mönstren, så att fynden stängs och Workern inte kan låsa sig på konstig text
+  - B-002 – Uppdatera utvecklingsverktyget wrangler så att de kända säkerhetshålen i det försvinner
 - **B** – standard model, medium level – Småtillägg
   - F-015 – RSS-flöde
   - F-016 – Sök
@@ -25,6 +26,7 @@ Prioriterat för: säkerhet och synliga fel först, sedan nya funktioner. Gruppe
 | ID | Prio | Status | Description |
 |----|------|--------|-------------|
 | B-001 | Medel | | Code scanning (CodeQL) findings, reported by trythis-infra 2026-12-07 (all "high"). Assessment: none can be exploited by visitors – the text they concern is always HTML-escaped before it is shown, post HTML is cleaned (HTMLRewriter allowlist) before it is stored, only the logged-in owner can write content, and the auth.js regexes only run on the owner's config and on Cloudflare-signed token data. Real defects: (1) double unescaping in `stripTags` (`&amp;` decoded first) shows e.g. a written "&lt;" as "<" in intros – display bug, not XSS; (2) the read-more, script/style and trailing-slash regexes are slow on pathological input (measured ~1.5 s on 60 KB), which could hit the Worker CPU limit if such input ever reached them. Fix: decode `&amp;` last; replace `stripTags` with a single-pass tag stripper; match the read-more marker as the sanitizer's exact canonical string instead of a regex; trim trailing slashes with a loop; cap stored post size (e.g. 1 MB); add tests; confirm the alerts close on the next scan. |
+| B-002 | Medel | | Development tool wrangler 4.165 pulls in vulnerable `ws` (GHSA-37g9-w4hg-h9qr, high) and `semver` (moderate) via miniflare; reported by trythis-infra 2026-12-20, confirmed with npm audit (3 high). Affects only local development and the Cloudflare build step, not the code running in the Worker. Fix: `npm install -D wrangler@latest` (fixed from 4.171), run tests, smoke test and a dry-run deploy, check npm audit is clean, confirm the next Cloudflare build succeeds. |
 | D-001 | Hög | Klar 2026-11-20 | Automatic publishing: connect GitHub repo to Cloudflare Workers Builds (one-time action by the user), deploy on push to main. Include D1 migrations in the build. |
 | F-001 | Hög | Publicerad, admin väntar på inloggning (F-002) | Base site: Cloudflare Worker + D1, public site on a subdomain of trythis.one. Include WEB.md basics. |
 | F-002 | Hög | Byggd; väntar på ägarens Access-inställning | Admin login via Cloudflare Access on `/admin` (no own password handling). |

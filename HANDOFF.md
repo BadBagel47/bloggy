@@ -72,6 +72,7 @@ Cloudflare Git integration (Workers Builds): every push to `main` deploys the Wo
 
 ## Latest
 
+- 2026-12-20: B-002 (wrangler update for ws/semver advisories, from trythis-infra) recorded and confirmed with npm audit; waiting for go-ahead together with B-001.
 - 2026-12-07: CodeQL findings recorded as B-001 (from trythis-infra), assessed and fix proposed; waiting for go-ahead.
 - 2026-11-20: Site live at https://bloggy.l8p1.workers.dev (D-001 done). Next: owner sets up Cloudflare Access (F-002), then the admin opens.
 - 2026-11-19: Run groups A–D built and tested locally (D-001 config, F-001–F-011, F-021–F-023). Waiting for the owner's one-time Cloudflare steps before publishing. Remaining: groups E (RSS, search, reading time, statistics) and F (images, waiting for Q10/Q11).
