@@ -1,7 +1,15 @@
 // Public site pages for both themes (F-005, F-006, F-007, F-009, F-010, F-021, F-023).
-import { escapeHtml as h, formatDate, introText, bodyWithoutMarker, monthName } from '../util.js';
+import { escapeHtml as h, formatDate, introText, bodyWithoutMarker, monthName, readingMinutes } from '../util.js';
 
-const ASSET_VERSION = '1';
+const readTime = (p) => `${readingMinutes(p.content_html)} min read`;
+const ANALYTICS_TOKEN = /^[a-f0-9]{32}$/;
+
+export function analyticsToken(settings) {
+  const t = String(settings.analytics_token || '').trim();
+  return ANALYTICS_TOKEN.test(t) ? t : '';
+}
+
+const ASSET_VERSION = '2';
 
 function themeClass(settings) {
   if (settings.theme === 'magazine') return `theme-magazine typo-${settings.magazine_typography === 'modern' ? 'modern' : 'classic'}`;
@@ -29,13 +37,16 @@ ${noindex ? '<meta name="robots" content="noindex">' : ''}
 <link rel="stylesheet" href="/fonts/fonts.css?v=${ASSET_VERSION}">
 <link rel="stylesheet" href="/css/site.css?v=${ASSET_VERSION}">
 <link rel="stylesheet" href="/css/${theme}.css?v=${ASSET_VERSION}">
-<script src="/js/site.js?v=${ASSET_VERSION}" defer></script>`;
+<link rel="alternate" type="application/rss+xml" title="${h(settings.site_title)}" href="/feed.xml">
+<script src="/js/site.js?v=${ASSET_VERSION}" defer></script>${analyticsToken(settings) ? `
+<script defer src="https://static.cloudflareinsights.com/beacon.min.js" data-cf-beacon='{"token": "${analyticsToken(settings)}"}'></script>` : ''}`;
 }
 
 function header(ctx) {
   const { settings, pages, active } = ctx;
   const nav = [`<a href="/" class="ul${active === 'home' ? ' is-current' : ''}"${active === 'home' ? ' aria-current="page"' : ''}>Posts</a>`,
     `<a href="/tags" class="ul${active === 'tags' ? ' is-current' : ''}"${active === 'tags' ? ' aria-current="page"' : ''}>Tags</a>`,
+    `<a href="/search" class="ul${active === 'search' ? ' is-current' : ''}"${active === 'search' ? ' aria-current="page"' : ''}>Search</a>`,
     ...pages.map((p) => `<a href="/${h(p.slug)}" class="ul${active === p.slug ? ' is-current' : ''}"${active === p.slug ? ' aria-current="page"' : ''}>${h(p.title)}</a>`)].join('\n');
 
   if (settings.theme === 'magazine') {
@@ -54,7 +65,7 @@ function header(ctx) {
 function footer(ctx) {
   return `<footer class="site-footer"><div class="wrap footer-inner">
   <span>© ${new Date().getFullYear()} ${h(ctx.settings.site_title)}</span>
-  <a href="/tags" class="ul">All tags</a>
+  <span class="footer-links"><a href="/tags" class="ul">All tags</a> <a href="/feed.xml" class="ul">RSS</a></span>
 </div></footer>`;
 }
 
@@ -88,7 +99,7 @@ function featuredSlider(ctx, featured) {
           <p class="slide-intro">${h(introText(p.content_html))}</p>
           <div class="slide-meta">
             <a href="/${h(p.slug)}" class="btn-read">${magazine ? 'Continue reading' : 'Read more'} <span class="arrow" aria-hidden="true">→</span></a>
-            <span class="muted">${h(formatDate(p.publish_at, magazine ? 'long' : 'short'))}</span>
+            <span class="muted">${h(formatDate(p.publish_at, magazine ? 'long' : 'short'))} · ${readTime(p)}</span>
           </div>
         </div>
       </article>`).join('');
@@ -117,10 +128,10 @@ function postList(ctx, posts) {
   return posts.map((p, i) => `
       <article class="post-card rise${magazine ? ' lift' : ''}" style="animation-delay:${(0.15 + i * 0.08).toFixed(2)}s">
         ${magazine && p.tags[0] ? `<span class="kicker">${h(p.tags.map((t) => t.name).join(' · '))}</span>` : ''}
-        ${magazine ? '' : `<div class="card-meta">${h(formatDate(p.publish_at))}</div>`}
+        ${magazine ? '' : `<div class="card-meta">${h(formatDate(p.publish_at))} · ${readTime(p)}</div>`}
         <h3 class="card-title"><a href="/${h(p.slug)}" class="ul">${h(p.title)}</a></h3>
         <p class="card-intro">${h(introText(p.content_html))}</p>
-        ${magazine ? `<p class="card-meta">${h(formatDate(p.publish_at))}</p>` : ''}
+        ${magazine ? `<p class="card-meta">${h(formatDate(p.publish_at))} · ${readTime(p)}</p>` : ''}
         <div class="card-foot">
           <a href="/${h(p.slug)}" class="read-more">Read more <span class="arrow" aria-hidden="true">→</span></a>
           ${magazine ? '' : tagLinks(p.tags, 'chip chip-outline')}
@@ -230,7 +241,7 @@ export function postPage(ctx, { post, older, newer, url, preview = false }) {
   const isPage = post.kind === 'page';
   const html = bodyWithoutMarker(post.content_html);
   const intro = introText(post.content_html);
-  const date = post.publish_at ? formatDate(post.publish_at, 'long') : 'Not published';
+  const date = `${post.publish_at ? formatDate(post.publish_at, 'long') : 'Not published'} · ${readTime(post)}`;
   const banner = preview ? `<div class="preview-banner" role="status">Preview – this is how the ${isPage ? 'page' : 'post'} will look. ${post.status !== 'published' ? 'It is not published yet.' : ''}</div>` : '';
   const tags = isPage ? '' : (magazine
     ? `<div class="post-tags">${post.tags.map((t) => `<a href="/tag/${h(t.slug)}" class="chip chip-box">${h(t.name)}</a>`).join('')}</div>`
@@ -277,4 +288,46 @@ export function notFoundPage(ctx, url) {
 
 export function archiveHeading(year, month) {
   return `${monthName(month)} ${year}`;
+}
+
+export function searchPage(ctx, { q, posts, url }) {
+  const results = !q ? '' : posts.length
+    ? `<p class="muted">${posts.length === 1 ? '1 post' : `${posts.length} posts`} found.</p>${postList(ctx, posts)}`
+    : emptyState('No posts matched. Try another word.');
+  const body = `<main id="main" class="wrap narrow">
+  <div class="list-head"><h1>Search</h1></div>
+  <form class="search-form" role="search" method="get" action="/search">
+    <label for="q" class="sr-only">Search posts</label>
+    <input id="q" name="q" type="search" value="${h(q)}" placeholder="Search posts" maxlength="100" autocomplete="off" enterkeyhint="search">
+    <button type="submit" class="btn-read">Search</button>
+  </form>
+  <div class="search-results">${results}</div>
+</main>`;
+  return page(ctx, { title: q ? `Search: ${q}` : 'Search', url, body, noindex: true });
+}
+
+/** RSS 2.0 feed (F-015). */
+export function rssFeed({ settings, posts, origin }) {
+  const cdata = (s) => `<![CDATA[${String(s).split(']]>').join(']]]]><![CDATA[>')}]]>`;
+  const items = posts.map((p) => `  <item>
+    <title>${h(p.title)}</title>
+    <link>${origin}/${h(p.slug)}</link>
+    <guid isPermaLink="true">${origin}/${h(p.slug)}</guid>
+    <pubDate>${new Date(p.publish_at).toUTCString()}</pubDate>
+    ${p.tags.map((t) => `<category>${h(t.name)}</category>`).join('')}
+    <description>${h(p.description || introText(p.content_html))}</description>
+    <content:encoded>${cdata(bodyWithoutMarker(p.content_html))}</content:encoded>
+  </item>`).join('\n');
+  return `<?xml version="1.0" encoding="UTF-8"?>
+<rss version="2.0" xmlns:content="http://purl.org/rss/1.0/modules/content/" xmlns:atom="http://www.w3.org/2005/Atom">
+<channel>
+  <title>${h(settings.site_title)}</title>
+  <link>${origin}/</link>
+  <description>${h(settings.tagline)}</description>
+  <language>en</language>
+  <atom:link href="${origin}/feed.xml" rel="self" type="application/rss+xml"/>
+${items}
+</channel>
+</rss>
+`;
 }

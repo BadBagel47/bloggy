@@ -7,6 +7,8 @@
 //   ACCESS_AUD          the Access application's "Application Audience (AUD) Tag"
 // Local development only: DEV_ADMIN_BYPASS=1 in .dev.vars, honoured only for localhost requests.
 
+import { trimTrailingSlashes } from './util.js';
+
 let jwksCache = { url: '', keys: null, fetchedAt: 0 };
 
 function b64urlToBytes(s) {
@@ -20,7 +22,7 @@ function decodePart(s) {
 }
 
 async function getKeys(teamDomain, force = false) {
-  const url = `${teamDomain.replace(/\/+$/, '')}/cdn-cgi/access/certs`;
+  const url = `${trimTrailingSlashes(teamDomain)}/cdn-cgi/access/certs`;
   const fresh = Date.now() - jwksCache.fetchedAt < 60 * 60 * 1000;
   if (!force && jwksCache.url === url && jwksCache.keys && fresh) return jwksCache.keys;
   const res = await fetch(url);
@@ -54,7 +56,7 @@ export async function verifyAccessJwt(token, { teamDomain, aud }, now = Date.now
   if (!ok) return null;
   const auds = Array.isArray(payload.aud) ? payload.aud : [payload.aud];
   if (!auds.includes(aud)) return null;
-  if (payload.iss && payload.iss.replace(/\/+$/, '') !== teamDomain.replace(/\/+$/, '')) return null;
+  if (payload.iss && trimTrailingSlashes(payload.iss) !== trimTrailingSlashes(teamDomain)) return null;
   const nowSec = Math.floor(now / 1000);
   if (typeof payload.exp !== 'number' || payload.exp < nowSec) return null;
   if (typeof payload.nbf === 'number' && payload.nbf > nowSec + 60) return null;

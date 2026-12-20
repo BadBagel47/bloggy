@@ -230,7 +230,7 @@ export function tagsAdminPage({ tags, message, error }) {
   return layout({ title: 'Taggar', active: 'tags', body, scripts: `<script src="/admin/admin.js?v=${V}" defer></script>` });
 }
 
-export function themeAdminPage({ settings, message }) {
+export function themeAdminPage({ settings, message, error }) {
   const theme = settings.theme === 'magazine' ? 'magazine' : 'clean';
   const typo = settings.magazine_typography === 'modern' ? 'modern' : 'classic';
   const card = (id, name, desc, preview) => `<label class="theme-card">
@@ -251,7 +251,7 @@ export function themeAdminPage({ settings, message }) {
         <div><h1>Tema</h1><p class="muted">Välj hur den publika sajten ser ut. Dina inlägg påverkas inte.</p></div>
         <div class="head-actions"><a href="/" class="btn" target="_blank" rel="noopener">Visa sajten ↗</a><button class="btn btn-primary">Spara</button></div>
       </div>
-      ${flash(message)}
+      ${flash(message)}${flash(error, 'error')}
       <fieldset class="theme-grid"><legend class="sr-only">Tema</legend>
         ${card('clean', 'Stilren', 'Luftig och lugn. Bildspel med framlyfta inlägg och arkiv i en sidokolumn.', cleanPrev)}
         ${card('magazine', 'Magasin', 'Stora rubriker och tydliga linjer. Arkivet som ett eget avsnitt.', magPrev)}
@@ -270,6 +270,12 @@ export function themeAdminPage({ settings, message }) {
         <input id="site_title" name="site_title" class="field" value="${h(settings.site_title)}" maxlength="80" required>
         <label class="small muted" for="tagline">Kort beskrivning (visas i sökresultat och i magasinets sidhuvud)</label>
         <input id="tagline" name="tagline" class="field" value="${h(settings.tagline)}" maxlength="160">
+      </fieldset>
+      <fieldset class="side-block options">
+        <legend class="side-label">Besöksstatistik</legend>
+        <label class="small muted" for="analytics_token">Nyckel från Cloudflare Web Analytics. Lämna tom för att stänga av statistiken.</label>
+        <input id="analytics_token" name="analytics_token" class="field mono" value="${h(settings.analytics_token || '')}" maxlength="32" autocomplete="off" spellcheck="false" placeholder="32 tecken, t.ex. 0123456789abcdef0123456789abcdef">
+        <p class="muted small">Statistiken använder inga kakor, så ingen kakbanner behövs.</p>
       </fieldset>
     </form>
   </main>`;

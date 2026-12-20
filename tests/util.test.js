@@ -58,3 +58,26 @@ test('escapeHtml and stripTags', () => {
   assert.equal(escapeHtml('<a href="x">&\'</a>'), '&lt;a href=&quot;x&quot;&gt;&amp;&#39;&lt;/a&gt;');
   assert.equal(stripTags('<p>a&amp;b</p><p>c</p>'), 'a&b c');
 });
+
+test('B-001: entities are decoded once, tags stripped in one pass', async () => {
+  const { stripTags, introText, bodyWithoutMarker, readMoreMarkers, trimTrailingSlashes, readingMinutes } = await import('../src/util.js');
+  assert.equal(stripTags('<p>Use &amp;lt;b&amp;gt; for bold</p>'), 'Use &lt;b&gt; for bold');
+  assert.equal(stripTags('<p>a</p><script>x</script><style>y</style><p>b<br>c</p>'), 'a b c');
+  assert.equal(stripTags('text <unclosed'), 'text');
+  assert.equal(introText('<p>One</p><hr data-read-more=""><p>Two</p>'), 'One');
+  assert.equal(bodyWithoutMarker('<p>A</p><hr data-read-more=""><p>B</p><hr>'), '<p>A</p><p>B</p><hr>');
+  assert.equal(readMoreMarkers('<hr><hr data-read-more="">').length, 1);
+  assert.equal(trimTrailingSlashes('https://a.dev///'), 'https://a.dev');
+  assert.equal(readingMinutes('<p>' + 'word '.repeat(690) + '</p>'), 3);
+});
+
+test('B-001: helpers stay fast on hostile input', async () => {
+  const { stripTags, readMoreMarkers, trimTrailingSlashes, slugify } = await import('../src/util.js');
+  const t = Date.now();
+  readMoreMarkers('<hr'.repeat(100000));
+  stripTags('<script'.repeat(50000));
+  stripTags('<'.repeat(100000));
+  trimTrailingSlashes('/'.repeat(100000) + 'x');
+  slugify('-'.repeat(100000) + 'a');
+  assert.ok(Date.now() - t < 500, `took ${Date.now() - t} ms`);
+});

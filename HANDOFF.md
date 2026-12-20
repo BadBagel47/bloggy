@@ -1,6 +1,6 @@
 # HANDOFF
 
-Rules version: 1.14
+Rules version: 1.18
 Inventory: 2026-11-18 – repo was empty (no commits, branches, issues or pull requests).
 Project language: English (site text, decided 2026-11-18). Code, comments and commits in English.
 
@@ -56,22 +56,30 @@ Cloudflare Git integration (Workers Builds): every push to `main` deploys the Wo
 1. **Default branch to main** – done 2026-11-20.
 2. **D-001 Connect the repo to Cloudflare** – done 2026-11-20. Cloudflare dashboard → Workers & Pages → Create application → Import a repository (GitHub) → `BadBagel47/bloggy` → project name `bloggy` (must match `name` in `wrangler.jsonc`), branch `main`, no build command, default deploy command → Save and Deploy.
    - If the first build fails on creating the database: create a D1 database named `bloggy-db` in the dashboard (Storage & Databases → D1) and give its database ID (not secret) to the agent, who adds it to `wrangler.jsonc`.
-3. **F-002 Admin login with Cloudflare Access** – pending, after step 2.
+3. **F-002 Admin login with Cloudflare Access** – pending. Zero Trust/Access is account-level, so since rules 1.15 it is handled by the trythis-infra session (ask there; the steps below are the plan).
    - Zero Trust (free plan) → Access → Applications → Add an application → Self-hosted. Domain: `bloggy.l8p1.workers.dev`, path `admin`. Policy: Allow, include Emails = the owner's email. Save.
    - Copy the application's "Application Audience (AUD) Tag", and the team domain (`https://<team>.cloudflareaccess.com`, Zero Trust → Settings).
    - Either the owner adds text variables `ACCESS_TEAM_DOMAIN` and `ACCESS_AUD` under Workers & Pages → bloggy → Settings → Variables and Secrets, or gives the two values (not secret) to the agent, who adds them to `vars` in `wrangler.jsonc`.
    - Check: `/admin` asks for a Cloudflare login and then shows "Inlägg". If deeper admin pages say "Adminsidan är låst", add a second path `admin/*` to the Access application.
 
+4. **F-019 Visitor statistics token** – pending. Cloudflare Web Analytics is account-level (trythis-infra): create a site for bloggy.l8p1.workers.dev without automatic setup, then paste the 32-character token under Admin → Tema → Besöksstatistik (possible once the admin is open).
+
+## Pending adaptation
+
+- Rules 1.15–1.18, WEB.md points 4–8 (symbols at the right height, numbers and words, mobile basics, accessibility basics, professional UI/UX review) and point 9 (base design or own design; the project already has its own approved design D-002): these change the product and need the owner's go-ahead in an adaptation plan.
+
 ## Environment notes
 
 - 2026-11-18: Cloud session; can push to `claude/` branches and to `main`. Running third-party installers via npx was blocked by the session's safety check (npm install of the project's own dependencies works).
 - 2026-11-19: No Cloudflare account access from the session: deploys go through the Git integration. developers.cloudflare.com is blocked by the session network; Cloudflare docs were read from the cloudflare-docs GitHub repo instead.
+- 2026-12-20: Security alerts: Dependabot readable (0 open); code scanning and secret scanning not readable from the session (403). New cloud container this date; dependencies reinstalled with npm ci.
 - 2026-12-07: Code scanning alerts cannot be read from the session (GitHub API 403 for code-scanning); assessment of B-001 is based on the code itself.
 - 2026-11-20: Sessions for this repo use the personal cloud environment "bloggy" (allows bloggy.l8p1.workers.dev and developers.cloudflare.com), so agents can check the live site.
 - 2026-11-19: Local testing works: `npx wrangler dev` (with `.dev.vars` `DEV_ADMIN_BYPASS=1`), Playwright/Chromium for browser checks.
 
 ## Latest
 
+- 2026-12-20: Run A+B done: B-001, B-002, F-015, F-016, F-017, F-019 built, tested and pushed. Rules adapted to 1.18 (non-product parts); product parts listed under Pending adaptation.
 - 2026-12-20: B-002 (wrangler update for ws/semver advisories, from trythis-infra) recorded and confirmed with npm audit; waiting for go-ahead together with B-001.
 - 2026-12-07: CodeQL findings recorded as B-001 (from trythis-infra), assessed and fix proposed; waiting for go-ahead.
 - 2026-11-20: Site live at https://bloggy.l8p1.workers.dev (D-001 done). Next: owner sets up Cloudflare Access (F-002), then the admin opens.

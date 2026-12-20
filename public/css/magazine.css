@@ -87,3 +87,6 @@
   .post-header { padding-top: 48px; }
   .prose blockquote { margin-left: 0; margin-right: 0; }
 }
+.search-form input { border-radius: 0; border-color: var(--text); }
+.search-form .btn-read { background: var(--text); color: var(--bg); border: 1.5px solid var(--text); font-family: var(--font-ui); }
+.search-form .btn-read:hover { background: transparent; color: var(--text); }

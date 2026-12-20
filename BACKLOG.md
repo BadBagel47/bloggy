@@ -4,17 +4,9 @@ IDs: B- (bug), F- (feature), D- (planning/design). Priority: Hög, Medel, Låg.
 
 ## Proposed runs
 
-Prioriterat för: säkerhet och synliga fel först, sedan nya funktioner. Grupperna A–D från 2026-11-19 är byggda och publicerade; adminsidan öppnas när ägaren slagit på Cloudflare Access (F-002).
+Prioriterat för: säkerhet och synliga fel först, sedan nya funktioner.
 
-- **A** – standard model, medium level – Säkerhetsfynd
-  - B-001 – Rätta textavkodningen i ingresser och byt ut de långsamma mönstren, så att fynden stängs och Workern inte kan låsa sig på konstig text
-  - B-002 – Uppdatera utvecklingsverktyget wrangler så att de kända säkerhetshålen i det försvinner
-- **B** – standard model, medium level – Småtillägg
-  - F-015 – RSS-flöde
-  - F-016 – Sök
-  - F-017 – Lästid per inlägg
-  - F-019 – Besöksstatistik utan kakor
-- **C** – strong model, high level – Bilder via länk och bildram – väntar på svar
+- **A** – strong model, high level – Bilder via länk och bildram – väntar på svar
   - F-012 – Stor bild i text
   - F-013 – Bildram att dra i sidled
   - Fråga: Bilder via länk till bild som ligger någon annanstans, innan uppladdning finns? Rekommendation: ja.
@@ -25,8 +17,6 @@ Prioriterat för: säkerhet och synliga fel först, sedan nya funktioner. Gruppe
 
 | ID | Prio | Status | Description |
 |----|------|--------|-------------|
-| B-001 | Medel | Pågår 2026-12-20 (main, denna session) | Code scanning (CodeQL) findings, reported by trythis-infra 2026-12-07 (all "high"). Assessment: none can be exploited by visitors – the text they concern is always HTML-escaped before it is shown, post HTML is cleaned (HTMLRewriter allowlist) before it is stored, only the logged-in owner can write content, and the auth.js regexes only run on the owner's config and on Cloudflare-signed token data. Real defects: (1) double unescaping in `stripTags` (`&amp;` decoded first) shows e.g. a written "&lt;" as "<" in intros – display bug, not XSS; (2) the read-more, script/style and trailing-slash regexes are slow on pathological input (measured ~1.5 s on 60 KB), which could hit the Worker CPU limit if such input ever reached them. Fix: decode `&amp;` last; replace `stripTags` with a single-pass tag stripper; match the read-more marker as the sanitizer's exact canonical string instead of a regex; trim trailing slashes with a loop; cap stored post size (e.g. 1 MB); add tests; confirm the alerts close on the next scan. |
-| B-002 | Medel | Pågår 2026-12-20 (main, denna session) | Development tool wrangler 4.165 pulls in vulnerable `ws` (GHSA-37g9-w4hg-h9qr, high) and `semver` (moderate) via miniflare; reported by trythis-infra 2026-12-20, confirmed with npm audit (3 high). Affects only local development and the Cloudflare build step, not the code running in the Worker. Fix: `npm install -D wrangler@latest` (fixed from 4.171), run tests, smoke test and a dry-run deploy, check npm audit is clean, confirm the next Cloudflare build succeeds. |
 | D-001 | Hög | Klar 2026-11-20 | Automatic publishing: connect GitHub repo to Cloudflare Workers Builds (one-time action by the user), deploy on push to main. Include D1 migrations in the build. |
 | F-001 | Hög | Publicerad, admin väntar på inloggning (F-002) | Base site: Cloudflare Worker + D1, public site on a subdomain of trythis.one. Include WEB.md basics. |
 | F-002 | Hög | Byggd; väntar på ägarens Access-inställning | Admin login via Cloudflare Access on `/admin` (no own password handling). |
@@ -41,10 +31,6 @@ Prioriterat för: säkerhet och synliga fel först, sedan nya funktioner. Gruppe
 | F-011 | Medel | Publicerad, admin väntar på inloggning (F-002) | Export all content (posts, pages, tags) as a backup with one click. |
 | F-012 | Medel | | Large image in post text. Initially via link to an externally hosted image (question open). |
 | F-013 | Medel | | Image strip that can be dragged sideways; outer images are pushed up (arc), images keep their proportions. Exact effect: question open. |
-| F-015 | Låg | Pågår 2026-12-20 (main, denna session) | RSS feed. |
-| F-016 | Låg | Pågår 2026-12-20 (main, denna session) | Search. |
-| F-017 | Låg | Pågår 2026-12-20 (main, denna session) | Reading time per post. |
-| F-019 | Låg | Pågår 2026-12-20 (main, denna session) | Cookie-free visitor statistics (Cloudflare Web Analytics). No cookie banner needed. |
 | F-021 | Medel | Publicerad, admin väntar på inloggning (F-002) | Featured posts: up to 5 posts marked "Featured" in the editor are shown at the top of the home page as a large slider. Manual only: arrows, dots and swipe; never auto-advances. In the Magazine theme the slides have a clear gap between them while sliding. The first featured post is the most prominent element on the page. Featured posts are not repeated in the "Latest" list. Replaces F-018. |
 | F-022 | Hög | Publicerad, admin väntar på inloggning (F-002) | Read-more break: the author places a "Read more" break in the editor. Text above it is the intro shown with the title on the home page; the rest needs a click on "Read more". |
 | F-023 | Medel | Publicerad, admin väntar på inloggning (F-002) | Subtle animations where they fit: content rises in on load, slider slides, archive months fold out, underline and arrow on hover, toggles. Respect "reduce motion". |
@@ -55,5 +41,11 @@ Prioriterat för: säkerhet och synliga fel först, sedan nya funktioner. Gruppe
 
 | ID | Description |
 |----|-------------|
+| B-001 | Code scanning (CodeQL) findings, reported by trythis-infra 2026-12-07 (all "high"). Assessment: none can be exploited by visitors – the text they concern is always HTML-escaped before it is shown, post HTML is cleaned (HTMLRewriter allowlist) before it is stored, only the logged-in owner can write content, and the auth.js regexes only run on the owner's config and on Cloudflare-signed token data. Real defects: (1) double unescaping in `stripTags` (`&amp;` decoded first) shows e.g. a written "&lt;" as "<" in intros – display bug, not XSS; (2) the read-more, script/style and trailing-slash regexes are slow on pathological input (measured ~1.5 s on 60 KB), which could hit the Worker CPU limit if such input ever reached them. Fix: decode `&amp;` last; replace `stripTags` with a single-pass tag stripper; match the read-more marker as the sanitizer's exact canonical string instead of a regex; trim trailing slashes with a loop; cap stored post size (e.g. 1 MB); add tests; confirm the alerts close on the next scan. Fixed 2026-12-20: single-pass tag stripping and entity decoding, read-more markers and trailing slashes found without regexes, 1 MB cap on posts, tests for hostile input. |
+| B-002 | Development tool wrangler 4.165 pulls in vulnerable `ws` (GHSA-37g9-w4hg-h9qr, high) and `semver` (moderate) via miniflare; reported by trythis-infra 2026-12-20, confirmed with npm audit (3 high). Affects only local development and the Cloudflare build step, not the code running in the Worker. Fix: `npm install -D wrangler@latest` (fixed from 4.171), run tests, smoke test and a dry-run deploy, check npm audit is clean, confirm the next Cloudflare build succeeds. Fixed 2026-12-20: wrangler 4.176.0, npm audit clean. |
+| F-015 | RSS feed. Done 2026-12-20: /feed.xml (RSS 2.0, 20 latest), linked in page head and footer. |
+| F-016 | Search. Done 2026-12-20: /search in title and text of live posts, Search in the menu. |
+| F-017 | Reading time per post. Done 2026-12-20: "N min read" on cards, slider and posts (230 words/min). |
+| F-019 | Cookie-free visitor statistics (Cloudflare Web Analytics). No cookie banner needed. Done 2026-12-20: Cloudflare Web Analytics beacon when the owner saves a token under Admin → Tema; CSP opens only then. Waiting for the token (one-time action). |
 | D-002 | Design proposal approved 2026-11-19: https://claude.ai/artifact/EFsWzcVxS7LAxs4oko3b1h (Clean and Magazine themes, admin views incl. theme picker). The build follows it. |
 | F-018 | Pin posts to the top. Replaced by F-021 (featured posts), 2026-11-18. |

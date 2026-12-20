@@ -1,3 +1,5 @@
+import { readMoreMarkers } from './util.js';
+
 // Cleans post HTML from the editor before it is stored, using the Workers HTMLRewriter.
 // Only the formatting the editor can produce is kept (F-004); everything else is removed.
 
@@ -49,15 +51,18 @@ export async function sanitizeHtml(html) {
     comments(c) { c.remove(); },
   });
   const out = await rewriter.transform(new Response(input, { headers: { 'Content-Type': 'text/html' } })).text();
-  return out.replace(/^<body>/, '').replace(/<\/body>$/, '');
+  const body = out.startsWith('<body>') ? out.slice(6) : out;
+  return body.endsWith('</body>') ? body.slice(0, -7) : body;
 }
 
-/** Keeps only one read-more marker (the first) in a post. */
+/** Keeps only one read-more marker (the first) in a post, in canonical form. */
 export function singleReadMore(html) {
-  let seen = false;
-  return String(html).replace(/<hr[^>]*data-read-more[^>]*>/gi, (m) => {
-    if (seen) return '';
-    seen = true;
-    return '<hr data-read-more="">';
+  const s = String(html);
+  let out = '';
+  let i = 0;
+  readMoreMarkers(s).forEach(([start, end], n) => {
+    out += s.slice(i, start) + (n === 0 ? '<hr data-read-more="">' : '');
+    i = end;
   });
+  return out + s.slice(i);
 }

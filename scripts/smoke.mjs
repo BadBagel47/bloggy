@@ -112,3 +112,22 @@ assert.equal(res.status, 403, 'cross-origin write blocked');
 for (const e of extra) if (e && e.id) await fetch(`${BASE}/admin/api/posts/${e.id}`, { method: 'DELETE', headers: { Origin: BASE } });
 
 console.log('Smoke test passed.');
+
+// F-015 RSS, F-016 search, F-017 reading time, F-019 analytics setting
+const feed = await get('/feed.xml');
+assert.equal(feed.status, 200);
+assert.ok(feed.headers.get('content-type').includes('rss+xml'));
+assert.ok(feed.text.includes(`Featured 1 ${stamp}`) && !feed.text.includes(`Draft ${stamp}`) && !feed.text.includes(`Scheduled ${stamp}`), 'feed has only live posts');
+const search = await get(`/search?q=${encodeURIComponent('Featured 2 ' + stamp)}`);
+assert.ok(search.text.includes(`Featured 2 ${stamp}`) && !search.text.includes(`Draft ${stamp}`), 'search finds live posts only');
+assert.ok((await get('/search?q=%25_')).status === 200, 'search handles wildcards');
+assert.ok(home.text.includes('min read'), 'reading time shown');
+const form = (token) => fetch(`${BASE}/admin/theme`, { method: 'POST', redirect: 'manual', headers: { Origin: BASE, 'Content-Type': 'application/x-www-form-urlencoded' }, body: `theme=clean&magazine_typography=classic&site_title=Try+this+one+blog&tagline=Small+experiments%2C+notes+and+things+worth+trying.&analytics_token=${token}` });
+assert.ok((await form('not-a-token')).headers.get('location').includes('error=token'), 'bad token rejected');
+await form('0123456789abcdef0123456789abcdef');
+let withStats = await get('/');
+assert.ok(withStats.text.includes('cloudflareinsights') && withStats.headers.get('content-security-policy').includes('static.cloudflareinsights.com'), 'analytics on');
+await form('');
+withStats = await get('/');
+assert.ok(!withStats.text.includes('cloudflareinsights') && !withStats.headers.get('content-security-policy').includes('cloudflareinsights'), 'analytics off');
+console.log('Smoke test (A+B additions) passed.');

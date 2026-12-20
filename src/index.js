@@ -2,7 +2,7 @@
 // Public site in English, admin in Swedish. See HANDOFF.md and BACKLOG.md.
 import {
   ensureSchema, getSettings, saveSettings, livePosts, countLivePosts, liveTimestamps, liveBySlug, livePages, liveTags, tagBySlug,
-  neighbours, adminList, getPost, savePost, deletePost, featuredCount, allTags, renameTag, deleteTag, exportAll, ValidationError,
+  neighbours, adminList, MAX_CONTENT_CHARS, searchPosts, getPost, savePost, deletePost, featuredCount, allTags, renameTag, deleteTag, exportAll, ValidationError,
 } from './db.js';
 import { checkAdmin, sameOrigin } from './auth.js';
 import { sanitizeHtml, singleReadMore } from './sanitize.js';
@@ -12,11 +12,16 @@ import * as admin from './views/admin.js';
 
 const PER_PAGE = 10;
 
+const CSP_BASE = "default-src 'self'; img-src 'self' https: data:; style-src 'self' 'unsafe-inline'; font-src 'self'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'; object-src 'none'";
+const CSP_PLAIN = `${CSP_BASE}; script-src 'self'; connect-src 'self'`;
+// Cloudflare Web Analytics (F-019): cookie-free; only allowed when a token is set.
+const CSP_ANALYTICS = `${CSP_BASE}; script-src 'self' https://static.cloudflareinsights.com; connect-src 'self' https://cloudflareinsights.com`;
+
 const SECURITY_HEADERS = {
   'X-Content-Type-Options': 'nosniff',
   'Referrer-Policy': 'strict-origin-when-cross-origin',
   'X-Frame-Options': 'DENY',
-  'Content-Security-Policy': "default-src 'self'; img-src 'self' https: data:; style-src 'self' 'unsafe-inline'; script-src 'self'; font-src 'self'; connect-src 'self'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'; object-src 'none'",
+  'Content-Security-Policy': CSP_PLAIN,
 };
 
 function html(body, status = 200, extra = {}) {
@@ -55,6 +60,7 @@ async function handle(request, env) {
   const base = { settings, pages, active: '' };
   const canonical = `${url.origin}${path === '/' ? '/' : path}`;
   const cache = { 'Cache-Control': 'public, max-age=60' };
+  if (site.analyticsToken(settings)) cache['Content-Security-Policy'] = CSP_ANALYTICS;
 
   if (path === '/') {
     const pageNo = Math.max(1, parseInt(url.searchParams.get('page') || '1', 10) || 1);
@@ -69,6 +75,19 @@ async function handle(request, env) {
     return html(site.homePage({ ...base, active: 'home' }, {
       featured: pageNo === 1 ? featured : [], posts, page: pageNo, totalPages, archive: buildArchive(stamps), tags, url: canonical,
     }), 200, cache);
+  }
+
+  if (path === '/feed.xml') {
+    const posts = await livePosts(db, now, { limit: 20 });
+    return new Response(site.rssFeed({ settings, posts, origin: url.origin }), {
+      headers: { 'Content-Type': 'application/rss+xml; charset=utf-8', 'Cache-Control': 'public, max-age=300', 'X-Content-Type-Options': 'nosniff' },
+    });
+  }
+
+  if (path === '/search') {
+    const q = (url.searchParams.get('q') || '').trim().slice(0, 100);
+    const posts = q.length >= 2 ? await searchPosts(db, now, q) : [];
+    return html(site.searchPage({ ...base, active: 'search' }, { q, posts, url: canonical }), 200, { ...cache, 'Cache-Control': 'no-store' });
   }
 
   if (path === '/tags') {
@@ -157,6 +176,7 @@ async function handleAdmin(request, env, url, path) {
     let input;
     try { input = await request.json(); } catch { return json({ error: 'Ogiltig data.' }, 400); }
     try {
+      if (String(input.content_html ?? '').length > MAX_CONTENT_CHARS * 2) return json({ error: 'Inlägget är för långt. Dela upp det i flera inlägg.' }, 400);
       input.content_html = singleReadMore(await sanitizeHtml(input.content_html));
       const post = await savePost(db, input);
       return json({ post: { ...post, display_status: displayStatus(post) } });
@@ -210,7 +230,7 @@ async function handleAdmin(request, env, url, path) {
   }
 
   if (path === '/admin/theme' && method === 'GET') {
-    return html(admin.themeAdminPage({ settings: await getSettings(db), message: url.searchParams.get('saved') ? 'Temat är sparat.' : '' }), 200, noStore);
+    return html(admin.themeAdminPage({ settings: await getSettings(db), message: url.searchParams.get('saved') ? 'Inställningarna är sparade.' : '', error: url.searchParams.get('error') === 'token' ? 'Statistiknyckeln ser inte rätt ut. Den ska vara 32 tecken, bara 0–9 och a–f.' : '' }), 200, noStore);
   }
   if (path === '/admin/theme' && method === 'POST') {
     const form = await request.formData();
@@ -218,7 +238,9 @@ async function handleAdmin(request, env, url, path) {
     const typo = form.get('magazine_typography') === 'modern' ? 'modern' : 'classic';
     const title = String(form.get('site_title') || '').trim().slice(0, 80) || 'Try this one blog';
     const tagline = String(form.get('tagline') || '').trim().slice(0, 160);
-    await saveSettings(db, { theme, magazine_typography: typo, site_title: title, tagline });
+    const token = String(form.get('analytics_token') || '').trim().toLowerCase();
+    if (token && !/^[a-f0-9]{32}$/.test(token)) return redirect('/admin/theme?error=token');
+    await saveSettings(db, { theme, magazine_typography: typo, site_title: title, tagline, analytics_token: token });
     return redirect('/admin/theme?saved=1');
   }
 

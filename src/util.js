@@ -25,11 +25,8 @@ export function slugify(text) {
     .replace(/[åäöæøß]/g, (ch) => map[ch])
     .normalize('NFKD')
     .replace(/[̀-ͯ]/g, '')
-    .replace(/[^a-z0-9]+/g, '-')
-    .replace(/^-+|-+$/g, '')
-    .slice(0, 80)
-    .replace(/-+$/g, '');
-  return base || 'untitled';
+    .replace(/[^a-z0-9]+/g, '-');
+  return trimDashes(trimDashes(base).slice(0, 80)) || 'untitled';
 }
 
 export function isValidSlug(slug) {
@@ -47,26 +44,64 @@ export function displayStatus(post, now = Date.now()) {
   return Number(post.publish_at) > now ? 'scheduled' : 'published';
 }
 
+const ENTITIES = { nbsp: ' ', amp: '&', lt: '<', gt: '>', quot: '"', '#39': "'" };
+const BLOCK_END = new Set(['/p', '/h1', '/h2', '/h3', '/h4', '/h5', '/h6', '/li', '/blockquote', '/pre', 'br', 'br/']);
+
+/**
+ * Plain text of an HTML fragment, for intros and descriptions. Always HTML-escaped again
+ * before it is shown. Written as a single forward scan (no backtracking regexes, B-001).
+ */
 export function stripTags(html) {
-  return String(html ?? '')
-    .replace(/<(script|style)[\s\S]*?<\/\1>/gi, '')
-    .replace(/<br\s*\/?>/gi, ' ')
-    .replace(/<\/(p|h[1-6]|li|blockquote|pre)>/gi, ' ')
-    .replace(/<[^>]*>/g, '')
-    .replace(/&nbsp;/g, ' ')
-    .replace(/&amp;/g, '&')
-    .replace(/&lt;/g, '<')
-    .replace(/&gt;/g, '>')
-    .replace(/&quot;/g, '"')
-    .replace(/&#39;/g, "'")
-    .replace(/\s+/g, ' ')
-    .trim();
+  const s = String(html ?? '');
+  const lower = s.toLowerCase();
+  let out = '';
+  let i = 0;
+  while (i < s.length) {
+    const lt = s.indexOf('<', i);
+    if (lt === -1) { out += s.slice(i); break; }
+    out += s.slice(i, lt);
+    const gt = s.indexOf('>', lt + 1);
+    if (gt === -1) break; // unfinished tag: drop the rest
+    const name = lower.slice(lt + 1, gt).trim().split(/[\s>]/, 1)[0];
+    if (name === 'script' || name === 'style') {
+      const close = lower.indexOf(`</${name}`, gt + 1);
+      if (close === -1) break;
+      const closeEnd = s.indexOf('>', close);
+      i = closeEnd === -1 ? s.length : closeEnd + 1;
+      continue;
+    }
+    if (BLOCK_END.has(name)) out += ' ';
+    i = gt + 1;
+  }
+  // Decode entities in one pass so "&amp;lt;" stays "&lt;" (no double unescaping).
+  return out.replace(/&(nbsp|amp|lt|gt|quot|#39);/g, (_, e) => ENTITIES[e]).replace(/\s+/g, ' ').trim();
 }
 
-const READ_MORE = /<hr[^>]*data-read-more[^>]*>/i;
+/**
+ * Positions of read-more markers (<hr ... data-read-more ...>) as [start, end] pairs.
+ * A forward scan with indexOf, so it stays linear on any input.
+ */
+export function readMoreMarkers(html) {
+  const s = String(html ?? '');
+  const lower = s.toLowerCase();
+  const found = [];
+  let i = 0;
+  for (;;) {
+    const start = lower.indexOf('<hr', i);
+    if (start === -1) break;
+    const end = s.indexOf('>', start);
+    if (end === -1) break;
+    const next = lower.charAt(start + 3);
+    if ((next === ' ' || next === '>' || next === '/' || next === '\t' || next === '\n') && lower.slice(start, end).includes('data-read-more')) {
+      found.push([start, end + 1]);
+    }
+    i = end + 1;
+  }
+  return found;
+}
 
 export function hasReadMore(html) {
-  return READ_MORE.test(String(html ?? ''));
+  return readMoreMarkers(html).length > 0;
 }
 
 /**
@@ -75,15 +110,45 @@ export function hasReadMore(html) {
  */
 export function introText(html) {
   const s = String(html ?? '');
-  const m = s.match(READ_MORE);
-  if (m) return stripTags(s.slice(0, m.index));
-  const p = s.match(/<p[^>]*>([\s\S]*?)<\/p>/i);
-  return stripTags(p ? p[1] : s).slice(0, 400);
+  const markers = readMoreMarkers(s);
+  if (markers.length) return stripTags(s.slice(0, markers[0][0]));
+  const lower = s.toLowerCase();
+  const pStart = lower.indexOf('<p');
+  const pOpenEnd = pStart === -1 ? -1 : s.indexOf('>', pStart);
+  const pEnd = pOpenEnd === -1 ? -1 : lower.indexOf('</p>', pOpenEnd);
+  const first = pEnd === -1 ? s : s.slice(pOpenEnd + 1, pEnd);
+  return stripTags(first).slice(0, 400);
 }
 
 /** The full post body as shown on the post page: the read-more marker is removed. */
 export function bodyWithoutMarker(html) {
-  return String(html ?? '').replace(new RegExp(READ_MORE.source, 'gi'), '');
+  const s = String(html ?? '');
+  let out = '';
+  let i = 0;
+  for (const [start, end] of readMoreMarkers(s)) { out += s.slice(i, start); i = end; }
+  return out + s.slice(i);
+}
+
+function trimDashes(s) {
+  let a = 0;
+  let b = s.length;
+  while (a < b && s[a] === '-') a++;
+  while (b > a && s[b - 1] === '-') b--;
+  return s.slice(a, b);
+}
+
+/** Removes trailing slashes without a regex (B-001). */
+export function trimTrailingSlashes(value) {
+  let s = String(value ?? '');
+  while (s.endsWith('/')) s = s.slice(0, -1);
+  return s;
+}
+
+/** Words in a post, for the reading time (F-017). */
+export function readingMinutes(html) {
+  const text = stripTags(html);
+  const words = text ? text.split(' ').length : 0;
+  return Math.max(1, Math.round(words / 230));
 }
 
 const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];

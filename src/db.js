@@ -3,6 +3,7 @@
 import { MAX_FEATURED, slugify, isValidSlug } from './util.js';
 
 const SCHEMA_VERSION = 1;
+export const MAX_CONTENT_CHARS = 1_000_000;
 
 const SCHEMA = [
   `CREATE TABLE IF NOT EXISTS meta (key TEXT PRIMARY KEY, value TEXT NOT NULL)`,
@@ -38,6 +39,7 @@ export const DEFAULT_SETTINGS = {
   magazine_typography: 'classic',
   site_title: 'Try this one blog',
   tagline: 'Small experiments, notes and things worth trying.',
+  analytics_token: '',
 };
 
 let schemaReady = false;
@@ -99,6 +101,15 @@ export async function countLivePosts(db, now, { featured } = {}) {
   if (featured === false) sql += ` AND featured = 0`;
   const row = await db.prepare(sql).bind(now).first();
   return row?.n ?? 0;
+}
+
+/** Simple search in title and text of live posts (F-016). */
+export async function searchPosts(db, now, q, limit = 30) {
+  const like = `%${q.replace(/[\\%_]/g, (c) => `\\${c}`)}%`;
+  const { results } = await db.prepare(`SELECT * FROM posts WHERE kind = 'post' AND ${LIVE}
+    AND (title LIKE ?2 ESCAPE '\\' OR content_html LIKE ?2 ESCAPE '\\')
+    ORDER BY (title LIKE ?2 ESCAPE '\\') DESC, publish_at DESC LIMIT ?3`).bind(now, like, limit).all();
+  return attachTags(db, results);
 }
 
 export async function liveTimestamps(db, now) {
@@ -216,6 +227,7 @@ export async function savePost(db, input, now = Date.now()) {
   }
 
   const content = String(input.content_html ?? '');
+  if (content.length > MAX_CONTENT_CHARS) throw new ValidationError('Inlägget är för långt. Dela upp det i flera inlägg.');
   const description = String(input.description ?? '').trim().slice(0, 300);
 
   let postId = id;
